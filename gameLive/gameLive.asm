@@ -1,4 +1,4 @@
-%macro lcg_generator 2 ;Портит регистры EAX, EBX, EDI!
+%macro lcg_generator 1 ;Портит регистры EAX, EBX, EDI!
     mov eax, [%1]
     mov ebx, 1103515245
     mul ebx
@@ -6,30 +6,61 @@
     mov [%1], eax
     shr eax, 24
     and eax, 1
-    mov edi, [%2]
     jnz %%zero
-    mov byte [edi], 42
+    mov byte [esi], 42
     jmp %%exit
 
     %%zero:
-        mov byte [edi], 45
+        mov byte [esi], 45
 
     %%exit:
 %endmacro
 
-%macro newLine 1 
-    mov edi, [%1]
-    mov [edi], 10
+%macro kernel_call 1-*
+    mov eax, %1
+    %if %0 > 1
+        mov ebx, %2
+            %if %0 > 2
+                mov ecx, %3
+                    %if %0 > 3
+                        mov edx, %4
+                            %if %0 > 4
+                                push esi
+                                mov esi, %5
+                                    %if %0 > 5
+                                        mov edi, %6
+                                            %if %0 > 6
+                                                mov ebp, %7
+                                            %endif
+                                    %endif
+                            %endif
+                    %endif
+            %endif
+    %endif
+    int 0x80
+    %if %0 > 4
+        pop esi
+    %endif
+%endmacro
+
+%macro CheckTile 0;ИСПОЛЬЗУЕТ ESI и ECX 
 %endmacro
 
 section .bss
-    currentAdress resd 1 ;Под адрес метки pole, нужно в цикле создания и пересборки поля
     timestamp resd 1 ;Хранение временного сида для случайной генерации поля
 
 section .data 
     pole times 210 db 0 ;Cамо поле
     poleLength equ $ - pole ;Длина поля, нужно для системного вызова write
 
+    buffer_pole times 210 db 0
+    buffer_or_not db 1 ;флаг, обозначающий, использовать ли при записи следующего такта буффер или основное поле 0 - буффер
+
+    changeCursor db 0x1B,  '[',  'H'   
+    len_change equ $ - changeCursor
+
+    delete db 0x1B, '[', 'J'
+    len_delete equ $ - delete
 section .text
     global _start
 
@@ -38,36 +69,30 @@ _start:
 
 _getTimestamp:
     ;Вызываем системный вызов time и получаем текущее время для сида
-    mov eax, 13 
-    xor ebx, ebx
-    int 0x80
+    kernel_call 13, 0
     mov [timestamp], eax
 
 
 _startPole:
-    mov eax, pole
-    mov [currentAdress], eax
+    mov esi, pole
     %assign counter 0
     %rep 210
         %if (counter % 21) 
-            lcg_generator timestamp, currentAdress
-            inc [currentAdress]
+            lcg_generator timestamp
+            inc esi
         %else
-            newLine currentAdress
-            inc [currentAdress]
+            mov [esi], 10
+            inc esi
         %endif
     %assign counter counter + 1
     %endrep
 
-_write:
-    mov eax, 4
-    mov ebx, 1
-    mov ecx, pole
-    mov edx, poleLength
-    int 0x80
+    kernel_call 4, 1, pole, poleLength
+
+deletePole:
+    kernel_call 4, 1, changeCursor, len_change
+    kernel_call 4, 1, delete, len_delete
 
 _exit:
     ;Вызываем системный вызов exit и благополучно выходим из программы
-    mov eax, 1
-    xor ebx, ebx
-    int 0x80
+    kernel_call 1, 0
