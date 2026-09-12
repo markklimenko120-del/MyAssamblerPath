@@ -43,24 +43,136 @@
     %endif
 %endmacro
 
-%macro CheckTile 0;ИСПОЛЬЗУЕТ ESI и ECX 
+%macro CheckTile 2;ИСПОЛЬЗУЕТ  EAX, ESI и EDI
+    mov byte [%1], 0
+
+    .checkCount1:
+        cmp 22, [%2]
+        ja .checkCount2
+
+    .check1:
+        cmp [edi - 22], 42
+        jnz .check2
+
+    .live1:
+        inc byte [%1]
+    
+    .checkCount2:
+        cmp 21, [%2]
+        ja .checkCount3
+
+    .check2:
+        cmp [edi - 21], 42
+        jnz .check3
+    
+    .live2:
+        inc byte [%1]
+    
+    .checkCount3:
+        cmp 20, [%2]
+        ja .checkCount4
+
+    .check3:
+        cmp [edi - 20], 42
+        jnz .check4
+    
+    .live3:
+        inc byte [%1]
+    
+    .checkCount4:
+        cmp 1, [%2]
+        ja .checkCount5
+
+    .check4:
+        cmp [edi - 1], 42
+        jnz .check5
+    
+    .live4:
+        inc byte [%1]
+    
+    .checkCount5:
+        cmp 210, [%2]
+        jb .checkCount6
+
+    .check5:
+        cmp [edi + 1], 42
+        jnz .check6
+    
+    .live5:
+        inc byte [%1]
+    
+    .checkCount6:
+        cmp 188, [%2]
+        jb .checkCount7
+
+    .check6:
+        cmp [edi + 22], 42
+        jnz .check7
+    
+    .live6:
+        inc byte [%1]
+    
+    .checkCount7:
+        cmp 189, [%2]
+        jb .checkCount8
+
+    .check7:
+        cmp [edi + 21], 42
+        jnz .check8
+    
+    .live7:
+        inc byte [%1]
+    
+    .checkCount8:
+        cmp 190, [%2]
+        jb .checkCount9
+
+    .check8:
+        cmp [edi + 20], 42
+        jnz .allcheck
+    
+    .live8:
+        inc byte [%1]
+    
+    .allcheck:
+        cmp byte [%1], 3
+        jg .sterben
+        
+        cmp byte [%1], 2
+        jl .sterben
+
+        jmp .by
+
+    .sterben:
+        mov esi, 45
+    
+    .by:
+
 %endmacro
 
 section .bss
     timestamp resd 1 ;Хранение временного сида для случайной генерации поля
+    tilecounter resb 1 ;Хранение количества соседей клетки
+
+    pole resb 210 ;Cамо поле, печатается если buffer_or_not 0
+    buffer_pole resb 210 ; Буфферное поле, печатается если buffer_or_not 1
+
+    buffer_or_not resb 1 ;Если 0 - основное поле, если 1 - буфферное поле
 
 section .data 
-    pole times 210 db 0 ;Cамо поле
-    poleLength equ $ - pole ;Длина поля, нужно для системного вызова write
-
-    buffer_pole times 210 db 0
-    buffer_or_not db 1 ;флаг, обозначающий, использовать ли при записи следующего такта буффер или основное поле 0 - буффер
-
-    changeCursor db 0x1B,  '[',  'H'   
+    align 4
+    changeCursor db 0x1B,  '[', '10',  'F'   
     len_change equ $ - changeCursor
-
+    
+    align 4
     delete db 0x1B, '[', 'J'
     len_delete equ $ - delete
+
+    align 4
+    timeval:
+        tv_sec dd 0
+        tb_nanosec dd 0
+
 section .text
     global _start
 
@@ -87,11 +199,19 @@ _startPole:
     %assign counter counter + 1
     %endrep
 
-    kernel_call 4, 1, pole, poleLength
+    kernel_call 4, 1, pole, 210
+
+sleep:
+    mov dword [tv_sec], 2
+    mov dword [tb_nanosec], 0
+    kernel_call 162, timeval, 0
 
 deletePole:
     kernel_call 4, 1, changeCursor, len_change
     kernel_call 4, 1, delete, len_delete
+
+
+
 
 _exit:
     ;Вызываем системный вызов exit и благополучно выходим из программы
