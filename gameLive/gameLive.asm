@@ -43,12 +43,18 @@
     %endif
 %endmacro
 
-%macro CheckTile 2;ИСПОЛЬЗУЕТ  EAX, ESI и EDI
+;ESI - указатель на составляемое поле
+;EDI - указатель на прошлое поле
+%macro CheckTile 1;ИСПОЛЬЗУЕТ EAX, ESI и EDI
     mov byte [%1], 0
 
+    .start:
+        cmp [edi], 10
+        je .skip
+
     .checkCount1:
-        cmp 22, [%2]
-        ja .checkCount2
+        cmp eax, 22
+        jb .checkCount2
 
     .check1:
         cmp [edi - 22], 42
@@ -58,8 +64,8 @@
         inc byte [%1]
     
     .checkCount2:
-        cmp 21, [%2]
-        ja .checkCount3
+        cmp eax, 21
+        jb .checkCount3
 
     .check2:
         cmp [edi - 21], 42
@@ -69,8 +75,8 @@
         inc byte [%1]
     
     .checkCount3:
-        cmp 20, [%2]
-        ja .checkCount4
+        cmp eax, 20
+        jb .checkCount4
 
     .check3:
         cmp [edi - 20], 42
@@ -80,8 +86,8 @@
         inc byte [%1]
     
     .checkCount4:
-        cmp 1, [%2]
-        ja .checkCount5
+        cmp eax, 1
+        jb .checkCount5
 
     .check4:
         cmp [edi - 1], 42
@@ -91,8 +97,8 @@
         inc byte [%1]
     
     .checkCount5:
-        cmp 210, [%2]
-        jb .checkCount6
+        cmp eax, 210
+        ja .checkCount6
 
     .check5:
         cmp [edi + 1], 42
@@ -102,8 +108,8 @@
         inc byte [%1]
     
     .checkCount6:
-        cmp 188, [%2]
-        jb .checkCount7
+        cmp eax, 188
+        ja .checkCount7
 
     .check6:
         cmp [edi + 22], 42
@@ -113,8 +119,8 @@
         inc byte [%1]
     
     .checkCount7:
-        cmp 189, [%2]
-        jb .checkCount8
+        cmp eax, 189
+        ja .checkCount8
 
     .check7:
         cmp [edi + 21], 42
@@ -124,8 +130,8 @@
         inc byte [%1]
     
     .checkCount8:
-        cmp 190, [%2]
-        jb .checkCount9
+        cmp eax, 190
+        ja .allcheck
 
     .check8:
         cmp [edi + 20], 42
@@ -141,10 +147,20 @@
         cmp byte [%1], 2
         jl .sterben
 
-        jmp .by
+        jmp .chiv
 
+    .skip:
+        mov [esi], 10
+        jmp .by
+    
     .sterben:
-        mov esi, 45
+        mov [esi], 45
+        jmp .by
+    
+    
+    .chiv:
+        mov [esi], 42
+        jmp .by
     
     .by:
 
@@ -209,6 +225,31 @@ sleep:
 deletePole:
     kernel_call 4, 1, changeCursor, len_change
     kernel_call 4, 1, delete, len_delete
+
+NewTack:
+    ;1 - Должен занести в буффер buffer_or_not 1
+    ;2 - Должен проверять все 210 байт, кроме переводов строки, начиная с edi
+
+    mov [buffer_or_not], 1
+
+    mov edi, pole
+    add edi, 210
+
+    mov esi, buffer_pole
+    add esi, 210
+
+    mov ecx, 210
+    mov eax, 210
+    
+loop_generationNewTack:
+    CheckTile tilecounter
+    dec eax
+    dec edi
+    dec esi
+    dec ecx
+    jnz loop_generationNewTack
+
+    kernel_call 4, 1, buffer_pole, 210
 
 
 
