@@ -46,9 +46,11 @@
 ;ESI - указатель на составляемое поле
 ;EDI - указатель на прошлое поле
 %macro CheckTile 1;ИСПОЛЬЗУЕТ EAX, ESI и EDI
+    ;Tilecounter обнуляется
     mov byte [%1], 0
 
     .start:
+    ;Проверка, является ли символ - переводом строки
         cmp [edi], 10
         je .skip
 
@@ -141,7 +143,7 @@
         inc byte [%1]
     
     .allcheck:
-        cmp byte [%1], 3
+        cmp byte [%1], 3 ;ВОт тут короче нужно поменять, сейчас условие выполняется если tilecounter > 3, а мне нужно еще условие на равенство 3
         jg .sterben
         
         cmp byte [%1], 2
@@ -154,14 +156,21 @@
         jmp .by
     
     .sterben:
+        cmp [edi], 45
+        je .allive
         mov [esi], 45
         jmp .by
     
+    .allive:
+        mov [esi], 45
+        cmp byte [%1], 3
+        jnz .by
+        mov [esi], 42
+        jmp .by
     
     .chiv:
         mov [esi], 42
         jmp .by
-    
     .by:
 
 %endmacro
@@ -218,7 +227,7 @@ _startPole:
     kernel_call 4, 1, pole, 210
 
 sleep:
-    mov dword [tv_sec], 2
+    mov dword [tv_sec], 4
     mov dword [tb_nanosec], 0
     kernel_call 162, timeval, 0
 
